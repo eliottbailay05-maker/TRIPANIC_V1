@@ -179,18 +179,17 @@ const sfx=(n,a)=>{try{ctx();SFX[n](a)}catch(e){}};
 const vib=p=>{if(!opt.mute)navigator.vibrate?.(p)};
 addEventListener('pointerdown',e=>{ctx();if(e.target.closest('button')&&!e.target.closest('[data-s]'))sfx('tap')});
 /* musiques : menu/salons (boucle) et partie (piste de jeu) — fichiers mp3, volume lié au bouton son */
-const TR={menu:new Audio('assets/audio/menu.mp3'),jeu:new Audio('assets/audio/jeu.mp3')},TK={menu:1,jeu:.85};let overAt=0;
-for(const k in TR){TR[k].loop=true;TR[k].preload='auto';TR[k].volume=0}
+const TR={menu:new Audio('assets/audio/menu.mp3'),jeu:new Audio('assets/audio/jeu.mp3')},TK={menu:1,jeu:.85};let overAt=0,jeuRound=null;
+for(const k in TR){TR[k].loop=k=='menu';TR[k].preload='auto'}
 function want(){if(!V)return'menu';if(V.state=='play')return V.count>0?null:'jeu';if(V.state=='over'){if(!overAt)overAt=Date.now();return Date.now()-overAt>5500?'menu':null}overAt=0;return'menu'}
 function tick(){const w=document.hidden||vol()==0?null:want();
- for(const k in TR){const a=TR[k],t=k==w?Math.min(1,vol()*TK[k]):0;
-  if(k==w&&a.paused)a.play().catch(()=>{});
-  a.volume=Math.max(0,Math.min(1,a.volume+(t-a.volume)*.35+(Math.abs(t-a.volume)<.02?t-a.volume:0)));
-  if(k!=w&&!a.paused&&a.volume<.02){a.pause();if(k=='jeu'&&(!V||V.state!='play'))a.currentTime=0}}}
+ for(const k in TR){const a=TR[k];
+  if(k==w){try{a.volume=Math.min(1,vol()*TK[k])}catch(e){}if(k=='jeu'&&V.round!==jeuRound){jeuRound=V.round;a.currentTime=0}if(a.paused)a.play().catch(()=>{})}
+  else if(!a.paused)a.pause()}}
 function music(){tick();setTimeout(music,200)}
 addEventListener('pointerdown',tick);document.addEventListener('visibilitychange',tick);
 const sndSvg=()=>`<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/>${opt.mute?'<path d="M15 9l6 6M21 9l-6 6" style="fill:none;stroke-width:3"/>':'<path d="M15 8c2 2 2 6 0 8M18 5c4 4 4 10 0 14" style="fill:none;stroke-width:2.5"/>'}</svg>`;
-function togSnd(){opt.mute=!opt.mute;localStorage.tpo=JSON.stringify(opt);ctx();last='';draw();if(!opt.mute)sfx('ok')}
+function togSnd(){opt.mute=!opt.mute;localStorage.tpo=JSON.stringify(opt);ctx();tick();last='';draw();if(!opt.mute)sfx('ok')}
 
 
 
