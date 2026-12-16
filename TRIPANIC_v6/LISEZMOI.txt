@@ -21,3 +21,5 @@ Mise à jour sur GitHub : ouvrir le dossier du jeu, « Add file > Upload files �
 v8 - Coopération renforcée
 Chaque rôle détient un indice secret exclusif ; l'Expert ne peut résoudre qu'en combinant les deux.
 Opérateur : indice 1 + commandes. Relais : indice 2 (couleurs/voyants) + correspondances. Expert : manuel des règles.
+
+v9 - Simplification : chaque joueur a UN indice, l'Expert fait UNE seule recherche dans UNE grille (ou tableau) et la case donne la réponse directe (2 touches à presser dans l'ordre ; code : 3 chiffres ; cadran : nombre de tours).

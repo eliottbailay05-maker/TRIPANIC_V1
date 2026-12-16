@@ -8,27 +8,30 @@ const ORDRES={endroit:[0,1,2,3],envers:[3,2,1,0],dernier:[3,0,1,2],paires:[1,0,3
 // Règle : la solution dépend des DEUX indices ; l'Expert ne peut la trouver qu'en les combinant.
 const ONAMES=Object.keys(ORDRES),ordByKey=keys=>{const r=mix(ONAMES);return Object.fromEntries(keys.map((k,i)=>[k,r[i%4]]))};
 const distinct=a=>new Set(a).size==a.length;
+// Grille : chaque case = 2 éléments distincts à presser dans l'ordre. Lignes toutes différentes, colonnes avec au moins 3 cases différentes.
+const grid=(rows,cols,pool,colMin)=>{for(;;){const g={};let ok=true;for(const r of rows){g[r]={};for(const c of cols){if(r===c&&rows===cols){g[r][c]=null;continue}const p=mix(pool).slice(0,2);g[r][c]=p}}
+  for(const r of rows){const v=cols.filter(c=>g[r][c]).map(c=>g[r][c].join());if(!distinct(v)){ok=false;break}}
+  if(ok)for(const c of cols){const v=rows.filter(r=>g[r][c]).map(r=>g[r][c].join());if(new Set(v).size<Math.min(colMin,v.length)){ok=false;break}}
+  if(ok)return g}};
 const F={
- // Opérateur : symbole secret + touches grises numérotées. Relais : voyant coloré + vraies couleurs des touches. Expert : séquence du symbole, puis ordre de lecture du voyant.
- couleurs(){let seq;do seq=table(SYM,()=>mix(COL));while(!distinct(SYM.map(s=>seq[s].join())));
-  const center=SYM[int(5)],color=COL[int(4)],colors=mix(COL),rule=ordByKey(COL),cs=ORDRES[rule[color]].map(i=>seq[center][i]);
-  return{op:{center},relay:{colors,color},book:{seq,rule},answer:cs.map(c=>colors.indexOf(c))}},
- // Opérateur : symbole repère + 4 touches-symboles. Relais : catégorie (voyant). Expert : liste du repère (symboles présents), puis ordre du voyant.
- symboles(){const items=mix(SYM).slice(0,4);let list;do list=table(SYM,()=>mix(SYM));while(!distinct(SYM.map(r=>list[r].filter(s=>items.includes(s)).join())));
-  const ref=SYM[int(5)],color=COL[int(4)],rule=ordByKey(COL),base=list[ref].filter(s=>items.includes(s));
-  return{op:{ref,items},relay:{color},book:{list,rule},answer:ORDRES[rule[color]].map(i=>base[i]).map(s=>items.indexOf(s))}},
+ // Opérateur : symbole secret + touches numérotées. Relais : voyant + couleurs des touches. Expert : grille symbole x voyant -> 2 couleurs.
+ couleurs(){const g=grid(SYM,COL,COL,3),center=SYM[int(5)],color=COL[int(4)],colors=mix(COL);
+  return{op:{center},relay:{colors,color},book:{g},answer:g[center][color].map(c=>colors.indexOf(c))}},
+ // Opérateur : symbole repère + 4 touches-symboles. Relais : voyant. Expert : grille repère x voyant -> 2 symboles.
+ symboles(){const g=grid(SYM,COL,SYM,3),ref=SYM[int(5)],color=COL[int(4)],ans=g[ref][color],items=mix([...ans,...mix(SYM.filter(x=>!ans.includes(x))).slice(0,2)]);
+  return{op:{ref,items},relay:{color},book:{g},answer:ans.map(x=>items.indexOf(x))}},
  // Opérateur : indice numérique 1-4 + clavier. Relais : 3 pictogrammes. Expert : tableau pictogramme x indice -> chiffre.
  code(){let digits;do{const cols=[0,1,2,3].map(()=>mix([1,2,3,4,5,6,7,8,9]).slice(0,5));digits=Object.fromEntries(SYM.map((s,r)=>[s,cols.map(c=>c[r])]))}while(!SYM.every(s=>distinct(digits[s])));
   const pictos=[0,1,2].map(()=>SYM[int(5)]),n=1+int(4);
   return{op:{n},relay:{pictos},book:{digits},answer:pictos.map(s=>digits[s][n-1])}},
- // Opérateur : cadran + symbole de départ sous la flèche. Relais : couleur du voyant. Expert : tableau symbole de départ x voyant -> nombre de tours (0 à 3).
+ // Opérateur : cadran + symbole de départ. Relais : voyant. Expert : tableau départ x voyant -> nombre de tours (0 à 3).
  cadran(){const wheel=mix(SYM).slice(0,4),w0=int(4),color=COL[int(4)];let turns;
   do turns=Object.fromEntries(SYM.map(s=>{const p=mix([0,1,2,3]);return[s,Object.fromEntries(COL.map((c,i)=>[c,p[i]]))]}));while(!COL.every(c=>new Set(wheel.map(s=>turns[s][c])).size>=3));
   const k=turns[wheel[w0]][color];
   return{op:{wheel,w0},relay:{color},book:{turns},answer:[(w0+k)%4]}},
- // Opérateur : 1re partie (2 symboles, à mémoriser). Relais : 2e partie (2 symboles). Expert : ordre d'assemblage selon le 1er symbole de l'Opérateur.
- memoire(){const S=mix(SYM).slice(0,4),rule=ordByKey(mix(SYM));
-  return{op:{a:[S[0],S[1]]},relay:{b:[S[2],S[3]]},book:{rule},answer:ORDRES[rule[S[0]]].map(i=>S[i])}}};
+ // Opérateur : 1 symbole à mémoriser (disparaît). Relais : 1 symbole. Expert : grille symbole x symbole -> 2 symboles.
+ memoire(){const S4=SYM.slice(0,4),g=grid(S4,S4,SYM,2),i=int(4);let j;do j=int(4);while(j==i);
+  return{op:{a:[S4[i]]},relay:{b:[S4[j]]},book:{g},answer:g[S4[i]][S4[j]]}}};
 function start(R){const[n,time,lives]=DIFF[R.diff];
  const all=Object.keys(F).map(type=>({type,done:false,...F[type]()}));
  R.books=Object.fromEntries(all.map(m=>[m.type,m.book]));R.mods=mix(all).slice(0,n);
