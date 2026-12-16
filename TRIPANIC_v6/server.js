@@ -1,5 +1,5 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
-const rooms={},ROLES=['operateur','relais','expert'],DIFF=[[2,300,5],[3,240,3],[4,180,2]]; // modules, secondes, vies
+const rooms={},ROLES=['operateur','relais','expert'],DIFF=[[2,300,5],[3,240,3],[4,180,2],[1,1800,99]]; // modules, secondes, vies
 const COL=['rouge','bleu','vert','jaune'],SYM=['banane','etoile','lune','coeur','spirale'];
 const int=n=>crypto.randomInt(n),mix=a=>{a=[...a];for(let i=a.length-1;i;i--){const j=int(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const table=(k,f)=>Object.fromEntries(k.map(x=>[x,f()]));
@@ -9,14 +9,17 @@ const ORDRES={endroit:[0,1,2,3],envers:[3,2,1,0],dernier:[3,0,1,2],paires:[1,0,3
 const ONAMES=Object.keys(ORDRES),ordByKey=keys=>{const r=mix(ONAMES);return Object.fromEntries(keys.map((k,i)=>[k,r[i%4]]))};
 const distinct=a=>new Set(a).size==a.length;
 // Grille : chaque case = 2 éléments distincts à presser dans l'ordre. Lignes toutes différentes, colonnes avec au moins 3 cases différentes.
-const grid=(rows,cols,pool,colMin)=>{for(;;){const g={};let ok=true;for(const r of rows){g[r]={};for(const c of cols){if(r===c&&rows===cols){g[r][c]=null;continue}const p=mix(pool).slice(0,2);g[r][c]=p}}
-  for(const r of rows){const v=cols.filter(c=>g[r][c]).map(c=>g[r][c].join());if(!distinct(v)){ok=false;break}}
-  if(ok)for(const c of cols){const v=rows.filter(r=>g[r][c]).map(r=>g[r][c].join());if(new Set(v).size<Math.min(colMin,v.length)){ok=false;break}}
+const grid=(rows,cols,pool,colMin,free)=>{const K=p=>(free?[...p].sort():p).join();for(;;){const g={};let ok=true;for(const r of rows){g[r]={};for(const c of cols){if(r===c&&rows===cols){g[r][c]=null;continue}const p=mix(pool).slice(0,2);g[r][c]=p}}
+  for(const r of rows){const v=cols.filter(c=>g[r][c]).map(c=>K(g[r][c]));if(!distinct(v)){ok=false;break}}
+  if(ok)for(const c of cols){const v=rows.filter(r=>g[r][c]).map(r=>K(g[r][c]));if(new Set(v).size<Math.min(colMin,v.length)){ok=false;break}}
   if(ok)return g}};
 const F={
  // Opérateur : symbole secret + touches numérotées. Relais : voyant + couleurs des touches. Expert : grille symbole x voyant -> 2 couleurs.
  couleurs(){const g=grid(SYM,COL,COL,3),center=SYM[int(5)],color=COL[int(4)],colors=mix(COL);
   return{op:{center},relay:{colors,color},book:{g},answer:g[center][color].map(c=>colors.indexOf(c))}},
+ // Opérateur : symbole du boîtier + 4 fils numérotés (gris). Relais : voyant + couleurs des fils. Expert : grille symbole x voyant -> 2 fils à couper (ordre libre).
+ fils(){const g=grid(SYM,COL,COL,3,true),center=SYM[int(5)],color=COL[int(4)],colors=mix(COL);
+  return{op:{center},relay:{colors,color},book:{g},answer:g[center][color].map(c=>colors.indexOf(c)).sort((a,b)=>a-b)}},
  // Opérateur : symbole repère + 4 touches-symboles. Relais : voyant. Expert : grille repère x voyant -> 2 symboles.
  symboles(){const g=grid(SYM,COL,SYM,3),ref=SYM[int(5)],color=COL[int(4)],ans=g[ref][color],items=mix([...ans,...mix(SYM.filter(x=>!ans.includes(x))).slice(0,2)]);
   return{op:{ref,items},relay:{color},book:{g},answer:ans.map(x=>items.indexOf(x))}},
@@ -36,7 +39,7 @@ function start(R){const[n,time,lives]=DIFF[R.diff];
  const all=Object.keys(F).map(type=>({type,done:false,...F[type]()}));
  R.books=Object.fromEntries(all.map(m=>[m.type,m.book]));R.mods=mix(all).slice(0,n);
  Object.assign(R,{state:'play',round:(R.round||0)+1,sel:0,start:Date.now()+3000,end:Date.now()+3000+time*1000,lives,errors:0,result:null})}
-function finish(R,win){R.state='over';R.result={win,left:Math.max(0,Math.ceil((R.end-Date.now())/1000)),done:R.mods.filter(m=>m.done).length,total:R.mods.length,errors:R.errors}}
+function finish(R,win){R.state='over';R.result={train:R.diff==3,win,left:Math.max(0,Math.ceil((R.end-Date.now())/1000)),done:R.mods.filter(m=>m.done).length,total:R.mods.length,errors:R.errors}}
 function view(R,p){const now=Date.now();if(R.state=='play'&&now>=R.end)finish(R,false);
  const v={code:R.code,state:R.state,diff:R.diff,you:p.role,host:R.players[0]==p,result:R.result,players:R.players.map(q=>({name:q.name,role:q.role,online:now-q.seen<5000}))};
  if(R.state=='play'){v.count=Math.max(0,Math.ceil((R.start-now)/1000));v.left=Math.ceil((R.end-Math.max(now,R.start))/1000);v.lives=R.lives;v.sel=R.sel;v.round=R.round;
