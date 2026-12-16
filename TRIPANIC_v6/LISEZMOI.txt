@@ -23,3 +23,7 @@ Chaque rôle détient un indice secret exclusif ; l'Expert ne peut résoudre qu'
 Opérateur : indice 1 + commandes. Relais : indice 2 (couleurs/voyants) + correspondances. Expert : manuel des règles.
 
 v9 - Simplification : chaque joueur a UN indice, l'Expert fait UNE seule recherche dans UNE grille (ou tableau) et la case donne la réponse directe (2 touches à presser dans l'ordre ; code : 3 chiffres ; cadran : nombre de tours).
+
+v10 - Boutons du menu (Rejouer, Changer les rôles, Salon...) re-détourés ; l'annonce « Raté ! » ne peut plus s'afficher qu'après une vraie erreur pendant une manche en cours.
+
+v11 - Musique : votre piste (assets/audio/jeu.mp3) joue pendant la partie ; une musique de menu (assets/audio/menu.mp3) joue à l'accueil, dans les salons et sur l'écran de fin. Le bouton son les coupe. Le serveur gère maintenant les requêtes « Range » (nécessaires à Safari/iPhone).

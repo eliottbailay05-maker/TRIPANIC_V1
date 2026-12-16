@@ -65,7 +65,7 @@ function act(b){
   if(b.a=='answer'&&b.m===R.sel&&!m.done){if(JSON.stringify(b.value)===JSON.stringify(m.answer)){m.done=true;const n=R.mods.findIndex(x=>!x.done);if(n<0)finish(R,true);else R.sel=n}
    else{R.errors++;if(!--R.lives)finish(R,false)}}}
  return view(R,p)}
-const MIME={'.html':'text/html; charset=utf-8','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'},ROOT=__dirname;
+const MIME={'.html':'text/html; charset=utf-8','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.mp3':'audio/mpeg'},ROOT=__dirname;
 http.createServer((q,s)=>{
  if(q.method=='POST'){let d='';q.on('data',c=>{d+=c;if(d.length>2000)q.destroy()});q.on('end',()=>{let out,code=200;
   try{out=act(JSON.parse(d))}catch(e){code=400;out={error:typeof e=='string'?e:'Requête invalide.'}}
@@ -73,5 +73,8 @@ http.createServer((q,s)=>{
  let u;try{u=decodeURIComponent(q.url.split('?')[0])}catch(e){return s.writeHead(400).end()}
  const rel=u=='/'?'index.html':u.replace(/^\/+/,''),f=path.join(ROOT,rel),t=MIME[path.extname(f)];
  if(!t||!f.startsWith(path.join(ROOT,path.sep))||/server\.js|package|render/.test(rel))return s.writeHead(404).end();
- fs.readFile(f,(e,d)=>{if(e)return s.writeHead(404).end();s.writeHead(200,{'Content-Type':t,'Cache-Control':u=='/'?'no-cache':'max-age=86400'});s.end(d)})
+ fs.readFile(f,(e,d)=>{if(e)return s.writeHead(404).end();const h={'Content-Type':t,'Cache-Control':u=='/'?'no-cache':'max-age=86400','Accept-Ranges':'bytes'},r=/^bytes=(\d*)-(\d*)$/.exec(q.headers.range||'');
+  if(r&&(r[1]||r[2])){let a=r[1]===''?Math.max(0,d.length-+r[2]):+r[1],z=r[1]===''||r[2]===''?d.length-1:Math.min(+r[2],d.length-1);if(a>z||a>=d.length)return s.writeHead(416,{'Content-Range':'bytes */'+d.length}).end();
+   s.writeHead(206,{...h,'Content-Range':`bytes ${a}-${z}/${d.length}`,'Content-Length':z-a+1});return s.end(d.subarray(a,z+1))}
+  s.writeHead(200,{...h,'Content-Length':d.length});s.end(d)})
 }).listen(process.env.PORT||3000);
