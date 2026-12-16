@@ -31,3 +31,5 @@ v11 - Musique : votre piste (assets/audio/jeu.mp3) joue pendant la partie ; une 
 v12 - Musique : une seule piste à la fois (compatible iPhone), le bouton son coupe et relance la musique à tout moment, même en pleine partie.
 
 v13 - La piste de jeu joue une seule fois du début à la fin de la manche, sans redémarrer (même après coupure du son ou perte de connexion) ; elle repart du début seulement à une nouvelle manche.
+
+v14 - Menus : nouvelles illustrations (boutons longs, boutons de difficulté, cadres du salon, champ de pseudo, bulles). Textes centrés et ajustés automatiquement, contours de texte plus fins, effet d'enfoncement au toucher. Jeu, manuel, logo et mascottes inchangés.
