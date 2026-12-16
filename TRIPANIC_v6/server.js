@@ -4,21 +4,39 @@ const COL=['rouge','bleu','vert','jaune'],SYM=['banane','etoile','lune','coeur',
 const int=n=>crypto.randomInt(n),mix=a=>{a=[...a];for(let i=a.length-1;i;i--){const j=int(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const table=(k,f)=>Object.fromEntries(k.map(x=>[x,f()]));
 const ORDRES={endroit:[0,1,2,3],envers:[3,2,1,0],dernier:[3,0,1,2],paires:[1,0,3,2]};
-// Chaque module : op (Opérateur), relay (Relais), book (Expert), answer (serveur seul)
+// Chaque module : op (indice secret de l'Opérateur), relay (indice secret du Relais), book (manuel de l'Expert), answer (serveur seul).
+// Règle : la solution dépend des DEUX indices ; l'Expert ne peut la trouver qu'en les combinant.
+const ONAMES=Object.keys(ORDRES),ordByKey=keys=>{const r=mix(ONAMES);return Object.fromEntries(keys.map((k,i)=>[k,r[i%4]]))};
+const distinct=a=>new Set(a).size==a.length;
 const F={
- couleurs(){const center=SYM[int(5)],colors=mix(COL),book=table(SYM,()=>mix(COL));return{op:{center},relay:{colors},book,answer:book[center].map(c=>colors.indexOf(c))}},
- symboles(){const items=mix(SYM).slice(0,4),color=COL[int(4)],book=table(COL,()=>mix(SYM));return{op:{items},relay:{color},book,answer:book[color].filter(s=>items.includes(s)).map(s=>items.indexOf(s))}},
- code(){const pictos=[0,1,2].map(()=>SYM[int(5)]),d=mix([1,2,3,4,5,6,7,8,9]),book=Object.fromEntries(SYM.map((s,i)=>[s,d[i]]));return{op:{},relay:{pictos},book,answer:pictos.map(s=>book[s])}},
- cadran(){const wheel=mix(SYM).slice(0,4),color=COL[int(4)],t=mix(wheel),book={wheel:Object.fromEntries(COL.map((c,i)=>[c,t[i]]))};return{op:{wheel},relay:{color},book,answer:[wheel.indexOf(book.wheel[color])]}},
- memoire(){const seq=mix(SYM).slice(0,4),color=COL[int(4)],r=mix(Object.keys(ORDRES)),book=Object.fromEntries(COL.map((c,i)=>[c,r[i]]));return{op:{seq},relay:{color},book,answer:ORDRES[book[color]].map(i=>seq[i])}}};
+ // Opérateur : symbole secret + touches grises numérotées. Relais : voyant coloré + vraies couleurs des touches. Expert : séquence du symbole, puis ordre de lecture du voyant.
+ couleurs(){let seq;do seq=table(SYM,()=>mix(COL));while(!distinct(SYM.map(s=>seq[s].join())));
+  const center=SYM[int(5)],color=COL[int(4)],colors=mix(COL),rule=ordByKey(COL),cs=ORDRES[rule[color]].map(i=>seq[center][i]);
+  return{op:{center},relay:{colors,color},book:{seq,rule},answer:cs.map(c=>colors.indexOf(c))}},
+ // Opérateur : symbole repère + 4 touches-symboles. Relais : catégorie (voyant). Expert : liste du repère (symboles présents), puis ordre du voyant.
+ symboles(){const items=mix(SYM).slice(0,4);let list;do list=table(SYM,()=>mix(SYM));while(!distinct(SYM.map(r=>list[r].filter(s=>items.includes(s)).join())));
+  const ref=SYM[int(5)],color=COL[int(4)],rule=ordByKey(COL),base=list[ref].filter(s=>items.includes(s));
+  return{op:{ref,items},relay:{color},book:{list,rule},answer:ORDRES[rule[color]].map(i=>base[i]).map(s=>items.indexOf(s))}},
+ // Opérateur : indice numérique 1-4 + clavier. Relais : 3 pictogrammes. Expert : tableau pictogramme x indice -> chiffre.
+ code(){let digits;do{const cols=[0,1,2,3].map(()=>mix([1,2,3,4,5,6,7,8,9]).slice(0,5));digits=Object.fromEntries(SYM.map((s,r)=>[s,cols.map(c=>c[r])]))}while(!SYM.every(s=>distinct(digits[s])));
+  const pictos=[0,1,2].map(()=>SYM[int(5)]),n=1+int(4);
+  return{op:{n},relay:{pictos},book:{digits},answer:pictos.map(s=>digits[s][n-1])}},
+ // Opérateur : cadran + symbole de départ sous la flèche. Relais : couleur du voyant. Expert : tableau symbole de départ x voyant -> nombre de tours (0 à 3).
+ cadran(){const wheel=mix(SYM).slice(0,4),w0=int(4),color=COL[int(4)];let turns;
+  do turns=Object.fromEntries(SYM.map(s=>{const p=mix([0,1,2,3]);return[s,Object.fromEntries(COL.map((c,i)=>[c,p[i]]))]}));while(!COL.every(c=>new Set(wheel.map(s=>turns[s][c])).size>=3));
+  const k=turns[wheel[w0]][color];
+  return{op:{wheel,w0},relay:{color},book:{turns},answer:[(w0+k)%4]}},
+ // Opérateur : 1re partie (2 symboles, à mémoriser). Relais : 2e partie (2 symboles). Expert : ordre d'assemblage selon le 1er symbole de l'Opérateur.
+ memoire(){const S=mix(SYM).slice(0,4),rule=ordByKey(mix(SYM));
+  return{op:{a:[S[0],S[1]]},relay:{b:[S[2],S[3]]},book:{rule},answer:ORDRES[rule[S[0]]].map(i=>S[i])}}};
 function start(R){const[n,time,lives]=DIFF[R.diff];
  const all=Object.keys(F).map(type=>({type,done:false,...F[type]()}));
  R.books=Object.fromEntries(all.map(m=>[m.type,m.book]));R.mods=mix(all).slice(0,n);
- Object.assign(R,{state:'play',sel:0,start:Date.now()+3000,end:Date.now()+3000+time*1000,lives,errors:0,result:null})}
+ Object.assign(R,{state:'play',round:(R.round||0)+1,sel:0,start:Date.now()+3000,end:Date.now()+3000+time*1000,lives,errors:0,result:null})}
 function finish(R,win){R.state='over';R.result={win,left:Math.max(0,Math.ceil((R.end-Date.now())/1000)),done:R.mods.filter(m=>m.done).length,total:R.mods.length,errors:R.errors}}
 function view(R,p){const now=Date.now();if(R.state=='play'&&now>=R.end)finish(R,false);
  const v={code:R.code,state:R.state,diff:R.diff,you:p.role,host:R.players[0]==p,result:R.result,players:R.players.map(q=>({name:q.name,role:q.role,online:now-q.seen<5000}))};
- if(R.state=='play'){v.count=Math.max(0,Math.ceil((R.start-now)/1000));v.left=Math.ceil((R.end-Math.max(now,R.start))/1000);v.lives=R.lives;v.sel=R.sel;
+ if(R.state=='play'){v.count=Math.max(0,Math.ceil((R.start-now)/1000));v.left=Math.ceil((R.end-Math.max(now,R.start))/1000);v.lives=R.lives;v.sel=R.sel;v.round=R.round;
   v.mods=R.mods.map(m=>({type:p.role=='expert'?undefined:m.type,done:m.done}));
   if(!v.count){const m=R.mods[R.sel];if(p.role=='operateur')v.mod=m.op;if(p.role=='relais')v.mod=m.relay;if(p.role=='expert')v.books=R.books}}
  return v}
@@ -30,6 +48,7 @@ function act(b){
   const p={token:crypto.randomBytes(12).toString('hex'),name:String(b.name||'Singe').slice(0,14),role:mix(ROLES.filter(r=>!R.players.some(q=>q.role==r)))[0],seen:Date.now()};
   R.players.push(p);return{code:R.code,token:p.token}}
  const R=rooms[b.code],p=R&&R.players.find(q=>q.token===b.token);if(!p)throw'Session perdue.';p.seen=R.used=Date.now();
+ if(b.a=='leave'){R.players=R.players.filter(q=>q!==p);if(!R.players.length)delete rooms[R.code];else if(R.state!='lobby'){R.state='lobby';delete R.result}return{left:true}}
  const host=R.players[0]==p,rotate=()=>R.players.forEach(q=>q.role=ROLES[(ROLES.indexOf(q.role)+1)%3]);
  if(R.state=='lobby'){
   if(b.a=='role'&&ROLES.includes(b.role)){const q=R.players.find(q=>q.role==b.role);if(q)q.role=p.role;p.role=b.role}
